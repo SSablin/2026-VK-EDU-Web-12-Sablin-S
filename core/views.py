@@ -52,7 +52,7 @@ def signup_view(request):
 
 @login_required(login_url='login')
 def profile_view(request):
-    profile = Profile.objects.get(user=request.user)
+    profile, _ = Profile.objects.get_or_create(user=request.user)
     if request.method == 'POST':
         form = ProfileForm(request.POST, request.FILES, instance=profile)
         if form.is_valid():

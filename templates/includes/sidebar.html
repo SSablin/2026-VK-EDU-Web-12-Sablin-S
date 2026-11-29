@@ -15,7 +15,7 @@
             {% for member in best_members %}
                 <li class="list-group-item">
                     <a href="{% url 'question' question_id=member.id %}">
-                        {{ member.profile.nickname|default:member.username }}
+                        {% if member.profile %}{{ member.profile.nickname }}{% else %}{{ member.username }}{% endif %}
                     </a>
                 </li>
             {% endfor %}

@@ -11,14 +11,19 @@
 {% for item in page.object_list %}
 <article id="answer-{{ item.id }}" class="card mb-3{% if item.is_correct %} border-success{% endif %}">
     <div class="card-body">
-        <div class="d-flex gap-3">
-            {% if item.user.profile.avatar %}
-            <img src="{{ item.user.profile.avatar.url }}" alt="Avatar" width="48" height="48"
-                class="rounded-circle bg-secondary flex-shrink-0">
-            {% else %}
-            <img src="{% static 'img/avatar.png' %}" alt="Avatar" width="48" height="48"
-                class="rounded-circle bg-secondary flex-shrink-0">
-            {% endif %}
+                <div class="d-flex gap-3">
+                    {% if item.user.profile %}
+                    {% if item.user.profile.avatar %}
+                    <img src="{{ item.user.profile.avatar.url }}" alt="Avatar" width="48" height="48"
+                        class="rounded-circle bg-secondary flex-shrink-0">
+                    {% else %}
+                    <img src="{% static 'img/avatar.png' %}" alt="Avatar" width="48" height="48"
+                        class="rounded-circle bg-secondary flex-shrink-0">
+                    {% endif %}
+                    {% else %}
+                    <img src="{% static 'img/avatar.png' %}" alt="Avatar" width="48" height="48"
+                        class="rounded-circle bg-secondary flex-shrink-0">
+                    {% endif %}
             <div class="flex-grow-1">
                 <p class="mb-2">
                     {{ item.text }}

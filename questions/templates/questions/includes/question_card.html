@@ -3,9 +3,14 @@
     <div class="card-body">
         <div class="d-flex gap-3">
 
+            {% if question.user.profile %}
             {% if question.user.profile.avatar %}
             <img src="{{ question.user.profile.avatar.url }}" alt="Avatar" width="48" height="48"
                 class="rounded-circle bg-secondary flex-shrink-0">
+            {% else %}
+            <img src="{% static 'img/avatar.png' %}" alt="Avatar" width="48" height="48"
+                class="rounded-circle bg-secondary flex-shrink-0">
+            {% endif %}
             {% else %}
             <img src="{% static 'img/avatar.png' %}" alt="Avatar" width="48" height="48"
                 class="rounded-circle bg-secondary flex-shrink-0">

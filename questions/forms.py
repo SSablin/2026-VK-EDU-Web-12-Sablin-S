@@ -39,7 +39,7 @@ class QuestionForm(forms.ModelForm):
             question.save()
             tags = self.cleaned_data.get('tags', '')
             for tag_title in tags.split(','):
-                tag_title = tag_title.strip()
+                tag_title = tag_title.strip().replace('/', '-')
                 if tag_title:
                     tag, created = Tag.objects.get_or_create(title=tag_title)
                     QuestionTag.objects.get_or_create(question=question, tag=tag)
