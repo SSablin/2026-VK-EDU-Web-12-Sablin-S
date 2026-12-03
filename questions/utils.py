@@ -1,11 +1,17 @@
-from django.core.paginator import Paginator, PageNotAnInteger, EmptyPage
+import re
+from datetime import timedelta
 
-def _make_questions(n=30):
-    return [
-        {'id': i, 'title': f'title {i}', 'text': f'text {i}',
-         'tags': ['python', 'django'], 'rating': i % 7}
-        for i in range(1, n + 1)
-    ]
+from django.contrib.auth import get_user_model
+from django.contrib.postgres.search import SearchQuery
+from django.core.paginator import Paginator, PageNotAnInteger, EmptyPage
+from django.db.models import Count, Q, Sum, Value
+from django.db.models.functions import Coalesce
+from django.utils import timezone
+
+from questions.models import Answer, Question, Tag
+
+POPULAR_TAGS_CACHE_KEY = 'popular_tags_v1'
+BEST_MEMBERS_CACHE_KEY = 'best_members_v1'
 
 def paginate(objects_list, request, per_page=10):
     try:
@@ -30,3 +36,77 @@ def paginate(objects_list, request, per_page=10):
         page = paginator.page(paginator.num_pages)
 
     return page
+
+
+def calculate_popular_tags(limit=10):
+    since = timezone.now() - timedelta(days=90)
+    recent_questions = Q(
+        questiontag__question__created_at__gte=since,
+        questiontag__question__is_active=True,
+    )
+    return list(
+        Tag.objects
+        .filter(
+            questiontag__question__created_at__gte=since,
+            questiontag__question__is_active=True,
+        )
+        .annotate(question_count=Count('questiontag', filter=recent_questions))
+        .distinct()
+        .order_by('-question_count', '-id')[:limit]
+    )
+
+
+def calculate_best_members(limit=10):
+    since = timezone.now() - timedelta(days=7)
+    scores = {}
+
+    question_rows = (
+        Question.objects
+        .filter(created_at__gte=since, user_id__isnull=False)
+        .annotate(rating=Coalesce(Sum('questionlike__value'), Value(0)))
+        .values('user_id', 'rating')
+    )
+    for row in question_rows:
+        scores[row['user_id']] = scores.get(row['user_id'], 0) + row['rating']
+
+    answer_rows = (
+        Answer.objects
+        .filter(created_at__gte=since, user_id__isnull=False)
+        .values('user_id')
+        .annotate(rating=Sum('rating'))
+    )
+    for row in answer_rows:
+        scores[row['user_id']] = scores.get(row['user_id'], 0) + row['rating']
+
+    ordered_ids = sorted(scores, key=lambda user_id: (-scores[user_id], -user_id))[:limit]
+    if not ordered_ids:
+        return []
+
+    User = get_user_model()
+    members_by_id = {
+        member.id: member
+        for member in User.objects.select_related('profile').filter(id__in=ordered_ids)
+    }
+    members = []
+    for user_id in ordered_ids:
+        member = members_by_id.get(user_id)
+        if not member:
+            continue
+        best_question = (
+            Question.objects
+            .filter(user_id=user_id)
+            .annotate(rating=Coalesce(Sum('questionlike__value'), Value(0)))
+            .order_by('-rating', '-created_at', '-id')
+            .first()
+        )
+        member.best_question_id = best_question.id if best_question else None
+        members.append(member)
+    return members
+
+
+def build_prefix_query(raw_query):
+    words = re.findall(r'\w+', raw_query)
+    if not words:
+        return None
+    prefix_str = ' & '.join(f'{word}:*' for word in words)
+    return SearchQuery(prefix_str, config='russian', search_type='raw')
