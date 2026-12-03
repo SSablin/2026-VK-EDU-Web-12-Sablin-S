@@ -36,3 +36,43 @@ class TagManager(models.Manager.from_queryset(QuestionQuerySet)):
             .annotate(question_count=Count("questiontag"))
             .order_by("-question_count")
         )
+
+class AnswerQuerySet(models.QuerySet):
+    def with_related(self):
+        return self.select_related("user", "question")
+
+
+class AnswerManager(models.Manager.from_queryset(AnswerQuerySet)):
+    def for_question(self, question):
+        return (
+            self.get_queryset()
+            .filter(question=question)
+            .with_related()
+            .order_by("-created_at")
+        )
+
+
+class AnswerLikeManager(models.Manager):
+    def for_answer(self, answer):
+        return self.get_queryset().filter(answer=answer)
+
+    def like(self, user, answer, value=1):
+        if value not in (-1, 1):
+            raise ValueError("Vote value must be -1 or 1.")
+
+        like, created = self.get_queryset().get_or_create(
+            answer=answer,
+            user=user,
+            defaults={"value": value},
+        )
+        if not created:
+            like.value = 0 if like.value == value else value
+            like.save(update_fields=["value"])
+        return like
+
+    def update_rating_for(self, answer):
+        answer.rating = self.filter(answer=answer).aggregate(
+            rating=Coalesce(Sum("value"), Value(0))
+        )["rating"]
+        answer.save(update_fields=["rating"])
+        return answer.rating

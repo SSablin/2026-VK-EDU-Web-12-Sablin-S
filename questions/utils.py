@@ -64,8 +64,8 @@ def calculate_best_members(limit=10):
     answer_rows = (
         Answer.objects
         .filter(created_at__gte=since, user_id__isnull=False)
-        .annotate(rating=Coalesce(Sum('answerlike__value'), Value(0)))
-        .values('user_id', 'rating')
+        .values('user_id')
+        .annotate(rating=Sum('rating'))
     )
     for row in answer_rows:
         scores[row['user_id']] = scores.get(row['user_id'], 0) + row['rating']

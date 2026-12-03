@@ -2,6 +2,8 @@ from django.core.management import BaseCommand, CommandError
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import make_password
 from django.db import transaction
+from django.db.models import OuterRef, Subquery, Sum, Value
+from django.db.models.functions import Coalesce
 from faker import Faker
 
 from questions.models import (
@@ -153,6 +155,18 @@ class Command(BaseCommand):
         if answer_likes_to_create:
             AnswerLike.objects.bulk_create(answer_likes_to_create, batch_size=1_000)
             answer_likes_to_create.clear()
+
+        answer_ratings = (
+            AnswerLike.objects
+            .filter(answer_id=OuterRef("pk"))
+            .order_by()
+            .values("answer_id")
+            .annotate(total=Sum("value"))
+            .values("total")[:1]
+        )
+        Answer.objects.update(
+            rating=Coalesce(Subquery(answer_ratings), Value(0))
+        )
 
         self.stdout.write(self.style.SUCCESS(
             f"Готово: users={n_users}, questions={n_questions}, answers={n_answers}, "

@@ -154,7 +154,7 @@ def question_dislike(request, question_id):
     return JsonResponse({'rating': rating, 'is_like': current_like})
 
 
-def answer_like(request, answer_id):
+def answer_vote(request, answer_id):
     if request.method != 'POST':
         return JsonResponse({'error': 'POST method required.'}, status=405)
     if not request.user.is_authenticated:
@@ -167,52 +167,17 @@ def answer_like(request, answer_id):
     if like_type not in ['like', 'dislike']:
         return JsonResponse({'error': 'Invalid like type.'}, status=400)
 
-    is_like = like_type == 'like'
-    answer_like, created = answer.answerlike_set.get_or_create(
-        answer=answer,
-        user=request.user,
-        defaults={'value': 1 if is_like else -1},
+    answer_like = AnswerLike.objects.like(
+        request.user,
+        answer,
+        1 if like_type == 'like' else -1,
     )
-    if not created:
-        desired_value = 1 if is_like else -1
-        answer_like.value = 0 if answer_like.value == desired_value else desired_value
-        answer_like.save(update_fields=['value'])
-
-    rating = answer.answerlike_set.aggregate(rating=Sum('value'))['rating'] or 0
-    current_value = answer.answerlike_set.filter(
-        user=request.user,
-    ).values_list('value', flat=True).first()
-    current_like = True if current_value == 1 else False if current_value == -1 else None
-    return JsonResponse({'rating': rating, 'is_like': current_like})
-
-
-def answer_dislike(request, answer_id):
-    if request.method != 'POST':
-        return JsonResponse({'error': 'POST method required.'}, status=405)
-    if not request.user.is_authenticated:
-        return JsonResponse({'error': 'Authentication required.'}, status=401)
-    answer = get_object_or_404(Answer.objects, pk=answer_id)
-    try:
-        like_type = json.loads(request.body).get('type')
-    except (TypeError, json.JSONDecodeError):
-        return JsonResponse({'error': 'Invalid JSON.'}, status=400)
-    if like_type not in ['like', 'dislike']:
-        return JsonResponse({'error': 'Invalid like type.'}, status=400)
-
-    answer_like, created = AnswerLike.objects.get_or_create(
-        answer=answer,
-        user=request.user,
-        defaults={'value': -1},
+    rating = AnswerLike.objects.update_rating_for(answer)
+    current_like = (
+        True if answer_like.value == 1
+        else False if answer_like.value == -1
+        else None
     )
-    if not created:
-        answer_like.value = 0 if answer_like.value == -1 else -1
-        answer_like.save(update_fields=['value'])
-
-    rating = answer.answerlike_set.aggregate(rating=Sum('value'))['rating'] or 0
-    current_value = answer.answerlike_set.filter(
-        user=request.user,
-    ).values_list('value', flat=True).first()
-    current_like = True if current_value == 1 else False if current_value == -1 else None
     return JsonResponse({'rating': rating, 'is_like': current_like})
 
 

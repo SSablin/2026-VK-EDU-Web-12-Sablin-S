@@ -18,12 +18,12 @@
                     <div class="d-flex align-items-center gap-1">
                         {% if user.is_authenticated %}
                         <button type="button" class="btn btn-sm btn-outline-success"
-                            data-like-url="{% url 'answer_like' item.id %}" data-like-id="{{ item.id }}"
+                            data-like-url="{% url 'answer_vote' item.id %}" data-like-id="{{ item.id }}"
                             data-like-type="like" aria-label="Upvote">▲</button>
                         <div class="fw-bold"><span data-like-counter="{{ item.id }}">{{ item.rating|default:0 }}</span>
                         </div>
                         <button type="button" class="btn btn-sm btn-outline-danger"
-                            data-like-url="{% url 'answer_dislike' item.id %}" data-like-id="{{ item.id }}"
+                            data-like-url="{% url 'answer_vote' item.id %}" data-like-id="{{ item.id }}"
                             data-like-type="dislike" aria-label="Downvote">▼</button>
                         {% else %}
                         <button type="button" class="btn btn-sm btn-outline-success" aria-label="Upvote" disabled

@@ -1,11 +1,14 @@
 from django.db import models
 from django.contrib.auth import get_user_model
-from django.db.models import Count, Sum, Value
-from django.db.models.functions import Coalesce
 from django.contrib.postgres.indexes import GinIndex
 from django.contrib.postgres.search import SearchVectorField
 
-from questions.managers import QuestionManager, TagManager
+from questions.managers import (
+    AnswerLikeManager,
+    AnswerManager,
+    QuestionManager,
+    TagManager,
+)
 
 User = get_user_model()
 
@@ -37,17 +40,6 @@ class Question(DefaultModel):
     def __str__(self):
         return f"Вопрос от {self.user} #{self.id}: {self.title}"
 
-class AnswerManager(models.Manager):
-    def for_question(self, question):
-        return (
-            self.get_queryset()
-            .filter(question=question)
-            .select_related("user")
-            .annotate(rating=Coalesce(Sum("answerlike__value"), Value(0)))
-            .order_by("-created_at")
-        )
-
-
 class Answer(DefaultModel):
     objects = AnswerManager()
     user = models.ForeignKey(
@@ -63,6 +55,7 @@ class Answer(DefaultModel):
     )
     text = models.TextField(max_length=4095, verbose_name="Текст ответа")
     is_correct = models.BooleanField(verbose_name="Правильный ответ")
+    rating = models.IntegerField(default=0, verbose_name="Рейтинг ответа")
 
     class Meta:
         verbose_name = "Ответ"
@@ -75,6 +68,7 @@ class Answer(DefaultModel):
             "id": self.id,
             "user": {"id": self.user_id, "username": self.user.username},
             "text": self.text,
+            "rating": self.rating,
             "answers_count": Answer.objects.filter(question_id=self.question_id).count(),
         }
 
@@ -130,6 +124,7 @@ class QuestionLike(DefaultModel):
 
 
 class AnswerLike(DefaultModel):
+    objects = AnswerLikeManager()
     answer = models.ForeignKey(Answer, verbose_name="Ответ", on_delete=models.CASCADE)
     user = models.ForeignKey(User, verbose_name="Пользователь", on_delete=models.CASCADE)
     value = models.SmallIntegerField(
