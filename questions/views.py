@@ -1,20 +1,20 @@
 import json
-from django.db.models import Sum
 import time
 
 import jwt
 from django.conf import settings
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.views import redirect_to_login
-from django.views.generic.edit import FormView
-from django.contrib.postgres.search import SearchRank
+from django.contrib.postgres.search import SearchRank, SearchVector
+from django.db.models import Sum
 from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import render, get_object_or_404
 from django.urls import reverse
 from django.views import View
+from django.views.generic.edit import FormView
 
 from questions.forms import AnswerForm, QuestionForm
-from questions.models import Answer, Question, QuestionLike, AnswerLike
+from questions.models import Answer, Question, QuestionLike, AnswerLike, Tag
 from questions.tasks import publish_new_answer, send_answer_notification_email
 from questions.utils import build_prefix_query, paginate
 
@@ -32,11 +32,12 @@ class HotView(View):
 
 
 class TagView(View):
-    def get(self, request, tag_name):
-        page = paginate(Question.objects.by_tag(tag_name), request)
+    def get(self, request, tag_id):
+        tag = get_object_or_404(Tag.objects, pk=tag_id)
+        page = paginate(Question.objects.by_tag(tag_id), request)
         return render(request, 'questions/tag.html', {
             'page': page,
-            'tag_name': tag_name,
+            'tag_name': tag.title,
         })
 
 
@@ -220,9 +221,11 @@ class SearchView(View):
         if query:
             search_query = build_prefix_query(query)
             if search_query:
+                vector = SearchVector('title', 'text', config='russian')
                 results = (
-                    Question.objects.filter(search_vector=search_query)
-                    .annotate(rank=SearchRank('search_vector', search_query))
+                    Question.objects.annotate(search=vector)
+                    .filter(search=search_query)
+                    .annotate(rank=SearchRank(vector, search_query))
                     .order_by('-rank', '-created_at')
                 )
 
@@ -243,9 +246,11 @@ class SearchSuggestionsView(View):
         if not search_query:
             return JsonResponse({'suggestions': []})
 
+        vector = SearchVector('title', 'text', config='russian')
         questions = (
-            Question.objects.filter(search_vector=search_query)
-            .annotate(rank=SearchRank('search_vector', search_query))
+            Question.objects.annotate(search=vector)
+            .filter(search=search_query)
+            .annotate(rank=SearchRank(vector, search_query))
             .order_by('-rank')[:5]
         )
         suggestions = [

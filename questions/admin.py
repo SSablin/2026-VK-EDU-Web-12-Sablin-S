@@ -11,7 +11,7 @@ class AnswerInline(admin.TabularInline):
     raw_id_fields = ("user",)
 
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related('user')
+        return Answer.all_objects.select_related('user')
 
 
 class QuestionTagInline(admin.TabularInline):
@@ -25,32 +25,35 @@ class QuestionTagInline(admin.TabularInline):
 
 @admin.register(Question)
 class QuestionAdmin(admin.ModelAdmin):
-    list_display = ("id", "title", "user", "created_at")
-    list_filter = ("created_at",)
+    list_display = ("id", "title", "user", "is_active", "created_at")
+    list_filter = ("is_active", "created_at")
     search_fields = ("title", "text", "user__username")
     inlines = (AnswerInline, QuestionTagInline)
     raw_id_fields = ("user",)
 
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related('user')
+        return self.model.all_objects.select_related('user')
 
 
 @admin.register(Answer)
 class AnswerAdmin(admin.ModelAdmin):
-    list_display = ("id", "question", "user", "is_correct", "created_at")
-    list_filter = ("is_correct", "created_at")
+    list_display = ("id", "question", "user", "is_correct", "is_active", "created_at")
+    list_filter = ("is_correct", "is_active", "created_at")
     search_fields = ("text", "user__username", "question__title")
     raw_id_fields = ("user", "question")
 
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related('user', 'question')
+        return self.model.all_objects.select_related('user', 'question')
 
 
 @admin.register(Tag)
 class TagAdmin(admin.ModelAdmin):
-    list_display = ("id", "title")
-    list_filter = ("created_at",)
+    list_display = ("id", "title", "is_active")
+    list_filter = ("is_active", "created_at")
     search_fields = ("title",)
+
+    def get_queryset(self, request):
+        return self.model.all_objects.all()
 
 
 

@@ -1,7 +1,7 @@
 from django.db import models
 from django.contrib.auth import get_user_model
 from django.contrib.postgres.indexes import GinIndex
-from django.contrib.postgres.search import SearchVectorField
+from django.contrib.postgres.search import SearchVector
 
 from questions.managers import (
     AnswerLikeManager,
@@ -15,12 +15,16 @@ User = get_user_model()
 
 class DefaultModel(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    is_active = models.BooleanField(default=True, verbose_name="Активность")
 
     class Meta:
         abstract = True
 
+
 class Question(DefaultModel):
     objects = QuestionManager()
+    all_objects = models.Manager()
     user = models.ForeignKey(
         User,
         verbose_name="Автор",
@@ -29,19 +33,24 @@ class Question(DefaultModel):
     )
     title = models.CharField(max_length=120, verbose_name="Заголовок вопроса")
     text = models.TextField(max_length=4095, verbose_name="Текст вопроса")
-    search_vector = SearchVectorField(null=True, blank=True)
 
     class Meta:
         verbose_name = "Вопрос"
         verbose_name_plural = "Вопросы"
         indexes = [
-            GinIndex(fields=['search_vector']),
+            GinIndex(
+                SearchVector('title', 'text', config='russian'),
+                name='question_search_gin_idx',
+            ),
         ]
+
     def __str__(self):
         return f"Вопрос от {self.user} #{self.id}: {self.title}"
 
+
 class Answer(DefaultModel):
     objects = AnswerManager()
+    all_objects = models.Manager()
     user = models.ForeignKey(
         User,
         verbose_name="Автор",
@@ -60,6 +69,7 @@ class Answer(DefaultModel):
     class Meta:
         verbose_name = "Ответ"
         verbose_name_plural = "Ответы"
+
     def __str__(self):
         return f"Ответ от {self.user} #{self.id} на вопрос #{self.question_id}"
 
@@ -73,11 +83,10 @@ class Answer(DefaultModel):
         }
 
 
-
-
 class Tag(DefaultModel):
-    title = models.CharField(max_length=120, unique=True, verbose_name="Название тега")
     objects = TagManager()
+    all_objects = models.Manager()
+    title = models.CharField(max_length=120, unique=True, verbose_name="Название тега")
 
     class Meta:
         verbose_name = "Тег"

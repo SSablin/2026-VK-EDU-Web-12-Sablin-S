@@ -22,7 +22,7 @@
 
                 <div class="d-flex align-items-center gap-3 flex-wrap">
                     {% for qt in question.questiontag_set.all %}
-                    <a href="{% url 'tag' tag_name=qt.tag.title %}"
+                    <a href="{% url 'tag' tag_id=qt.tag.id %}"
                         class="badge text-bg-secondary text-decoration-none">{{ qt.tag.title }}</a>
                     {% endfor %}
                 </div>

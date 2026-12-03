@@ -21,7 +21,7 @@ admin.site.register(User, CustomUserAdmin)
 
 @admin.register(Profile)
 class ProfileAdmin(admin.ModelAdmin):
-    list_display = ("id", "nickname", "user")
-    search_fields = ("nickname", "user__username")
+    list_display = ("id", "user")
+    search_fields = ("user__username",)
     raw_id_fields = ("user",)
     list_select_related = ("user",)

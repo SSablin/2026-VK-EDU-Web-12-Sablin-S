@@ -63,7 +63,6 @@ class Command(BaseCommand):
         for i in range(n_users):
             profiles_to_create.append(Profile(
                 user_id=i + 1,
-                nickname=fake.user_name(),
             ))
             if i != 0 and i % batch_size == 0:
                 Profile.objects.bulk_create(profiles_to_create, batch_size=1_000)

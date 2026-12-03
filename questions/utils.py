@@ -1,6 +1,8 @@
+import re
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.contrib.postgres.search import SearchQuery
 from django.core.paginator import Paginator, PageNotAnInteger, EmptyPage
 from django.db.models import Count, Q, Sum, Value
 from django.db.models.functions import Coalesce
@@ -38,10 +40,16 @@ def paginate(objects_list, request, per_page=10):
 
 def calculate_popular_tags(limit=10):
     since = timezone.now() - timedelta(days=90)
-    recent_questions = Q(questiontag__question__created_at__gte=since)
+    recent_questions = Q(
+        questiontag__question__created_at__gte=since,
+        questiontag__question__is_active=True,
+    )
     return list(
         Tag.objects
-        .filter(questiontag__question__created_at__gte=since)
+        .filter(
+            questiontag__question__created_at__gte=since,
+            questiontag__question__is_active=True,
+        )
         .annotate(question_count=Count('questiontag', filter=recent_questions))
         .distinct()
         .order_by('-question_count', '-id')[:limit]

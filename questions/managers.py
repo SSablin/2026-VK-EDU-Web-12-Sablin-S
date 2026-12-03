@@ -14,20 +14,24 @@ class QuestionQuerySet(models.QuerySet):
 
 
 class QuestionManager(models.Manager.from_queryset(QuestionQuerySet)):
+    def get_queryset(self):
+        return super().get_queryset().filter(is_active=True)
+
     def new(self):
         return self.get_queryset().with_related().with_rating().order_by("-created_at")
 
     def best(self):
         return self.get_queryset().with_related().with_rating().order_by("-rating", "-created_at")
 
-    def by_tag(self, tag_name):
+    def by_tag(self, tag_id):
         return (
             self.get_queryset()
-            .filter(questiontag__tag__title=tag_name)
+            .filter(questiontag__tag__id=tag_id)
             .with_related()
             .with_rating()
             .order_by("-created_at")
         )
+
 
 class TagManager(models.Manager.from_queryset(QuestionQuerySet)):
     def popular(self):
@@ -37,12 +41,19 @@ class TagManager(models.Manager.from_queryset(QuestionQuerySet)):
             .order_by("-question_count")
         )
 
+    def get_queryset(self):
+        return super().get_queryset().filter(is_active=True)
+
+
 class AnswerQuerySet(models.QuerySet):
     def with_related(self):
         return self.select_related("user", "question")
 
 
 class AnswerManager(models.Manager.from_queryset(AnswerQuerySet)):
+    def get_queryset(self):
+        return super().get_queryset().filter(is_active=True)
+
     def for_question(self, question):
         return (
             self.get_queryset()

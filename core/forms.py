@@ -29,17 +29,15 @@ class LoginForm(forms.Form):
 
 
 class RegisterForm(forms.ModelForm):
-    nickname = forms.CharField(max_length=40, required=True)
     password = forms.CharField(widget=forms.PasswordInput, required=True)
     password_confirm = forms.CharField(widget=forms.PasswordInput, required=True)
 
     class Meta:
         model = User
-        fields = ['username', 'email', 'nickname', 'password']
+        fields = ['username', 'email', 'password']
         labels = {
             'username': 'Login',
             'email': 'Email',
-            'nickname': 'NickName',
             'password': 'Password',
             'password_confirm': 'Repeat Password',
         }
@@ -55,7 +53,6 @@ class RegisterForm(forms.ModelForm):
 
     def save(self, commit=True):
         data = self.cleaned_data.copy()
-        nickname = data.pop('nickname')
         data.pop('password_confirm')
 
         if not commit:
@@ -69,7 +66,7 @@ class RegisterForm(forms.ModelForm):
                 password=self.cleaned_data['password'],
                 **data,
             )
-            Profile.objects.create(user=user, nickname=nickname)
+            Profile.objects.create(user=user)
         return user
 
     def clean_password(self):
@@ -105,11 +102,10 @@ class ProfileForm(forms.ModelForm):
 
     class Meta:
         model = Profile
-        fields = ['login', 'email', 'nickname', 'avatar']
+        fields = ['login', 'email', 'avatar']
         labels = {
             'login': 'Login',
             'email': 'Email',
-            'nickname': 'Nickname',
             'avatar': 'Avatar',
         }
     def __init__(self, *args, **kwargs):
@@ -139,16 +135,6 @@ class ProfileForm(forms.ModelForm):
         ).exists():
             raise forms.ValidationError("This email is already in use.")
         return email
-
-    def clean_nickname(self):
-        nickname = self.cleaned_data.get('nickname')
-        if not nickname:
-            raise forms.ValidationError("This field is required.")
-        if Profile.objects.filter(nickname=nickname).exclude(
-                pk=self.instance.pk
-        ).exists():
-            raise forms.ValidationError("This nickname is already taken.")
-        return nickname
 
     def clean_avatar(self):
         avatar = self.cleaned_data.get('avatar')
