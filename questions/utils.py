@@ -94,3 +94,11 @@ def calculate_best_members(limit=10):
         member.best_question_id = best_question.id if best_question else None
         members.append(member)
     return members
+
+
+def build_prefix_query(raw_query):
+    words = re.findall(r'\w+', raw_query)
+    if not words:
+        return None
+    prefix_str = ' & '.join(f'{word}:*' for word in words)
+    return SearchQuery(prefix_str, config='russian', search_type='raw')

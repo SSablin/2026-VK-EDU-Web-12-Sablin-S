@@ -1,4 +1,5 @@
 from django import forms
+from django.db import transaction
 
 from questions.models import Answer, Question, QuestionTag, Tag
 
@@ -32,6 +33,7 @@ class QuestionForm(forms.ModelForm):
             raise forms.ValidationError("This field is required.")
         return text
 
+    @transaction.atomic
     def save(self, user, commit=True):
         question = super().save(commit=False)
         question.user = user
@@ -44,6 +46,7 @@ class QuestionForm(forms.ModelForm):
                     tag, created = Tag.objects.get_or_create(title=tag_title)
                     QuestionTag.objects.get_or_create(question=question, tag=tag)
         return question
+
 
 class AnswerForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
