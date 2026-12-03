@@ -6,6 +6,7 @@ import time
 import jwt
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import redirect_to_login
 from django.contrib.postgres.search import SearchQuery, SearchRank
 from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import render, get_object_or_404
@@ -47,7 +48,7 @@ def tag(request, tag_name):
 
 
 
-@login_required(login_url='/login/')
+@login_required
 def answer_fragment(request, answer_id):
     answer = get_object_or_404(
         Answer.objects.select_related('user', 'question'),
@@ -210,7 +211,7 @@ def answer_correct(request, answer_id):
     return JsonResponse({'is_correct': answer.is_correct})
 
 
-@login_required(login_url='/login/')
+@login_required
 def ask(request):
     if request.method == 'POST':
         form = QuestionForm(request.POST)

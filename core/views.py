@@ -50,7 +50,7 @@ def signup_view(request):
     return render(request, 'core/signup.html', {"form": form})
 
 
-@login_required(login_url='login')
+@login_required
 def profile_view(request):
     profile = Profile.objects.get(user=request.user)
     if request.method == 'POST':
@@ -63,7 +63,7 @@ def profile_view(request):
     return render(request, 'core/profile.html', {"form": form, "profile": profile})
 
 
-@login_required(login_url='login')
+@login_required
 def logout_view(request):
     auth.logout(request)
     referer = request.META.get('HTTP_REFERER')
