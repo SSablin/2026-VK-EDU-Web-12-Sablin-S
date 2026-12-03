@@ -1,19 +1,20 @@
 import json
+from django.db.models import Sum
+import re
+import time
 
-from django.contrib.auth.decorators import login_required
-from django.shortcuts import render, get_object_or_404
-from django.http import HttpResponseRedirect, JsonResponse
-from django.urls import reverse
+import jwt
 from django.conf import settings
-from django.db.models import Q, Case, When, Value, IntegerField
+from django.contrib.auth.decorators import login_required
 from django.contrib.postgres.search import SearchQuery, SearchRank
+from django.http import HttpResponseRedirect, JsonResponse
+from django.shortcuts import render, get_object_or_404
+from django.urls import reverse
+
 from questions.forms import AnswerForm, QuestionForm
-from questions.models import Answer, Question, QuestionLike
+from questions.models import Answer, Question, QuestionLike, AnswerLike
 from questions.tasks import publish_new_answer, send_answer_notification_email
 from questions.utils import paginate
-import re
-
-
 
 
 def index(request):
@@ -44,8 +45,6 @@ def tag(request, tag_name):
                   })
 
 
-import jwt
-import time
 
 
 @login_required(login_url='/login/')
@@ -112,21 +111,20 @@ def question_like(request, question_id):
     question_like, created = QuestionLike.objects.get_or_create(
         question=question_objects,
         user=request.user,
-        defaults={'is_like': True},
+        defaults={'value': 1},
     )
     if not created:
-        if question_like.is_like:
-            question_like.delete()
-        else:
-            question_like.is_like = True
-            question_like.save()
+        question_like.value = 0 if question_like.value == 1 else 1
+        question_like.save(update_fields=['value'])
 
-    rating = QuestionLike.objects.filter(question=question_objects, is_like=True).count()
-    rating -= QuestionLike.objects.filter(question=question_objects, is_like=False).count()
-    current_like = QuestionLike.objects.filter(
+    rating = QuestionLike.objects.filter(question=question_objects).aggregate(
+        rating=Sum('value')
+    )['rating'] or 0
+    current_value = QuestionLike.objects.filter(
         question=question_objects,
         user=request.user,
-    ).values_list('is_like', flat=True).first()
+    ).values_list('value', flat=True).first()
+    current_like = True if current_value == 1 else False if current_value == -1 else None
     return JsonResponse({'rating': rating, 'is_like': current_like})
 
 
@@ -139,21 +137,20 @@ def question_dislike(request, question_id):
     question_like, created = QuestionLike.objects.get_or_create(
         question=question_objects,
         user=request.user,
-        defaults={'is_like': False},
+        defaults={'value': -1},
     )
     if not created:
-        if question_like.is_like:
-            question_like.is_like = False
-            question_like.save()
-        else:
-            question_like.delete()
+        question_like.value = 0 if question_like.value == -1 else -1
+        question_like.save(update_fields=['value'])
 
-    rating = QuestionLike.objects.filter(question=question_objects, is_like=True).count()
-    rating -= QuestionLike.objects.filter(question=question_objects, is_like=False).count()
-    current_like = QuestionLike.objects.filter(
+    rating = QuestionLike.objects.filter(question=question_objects).aggregate(
+        rating=Sum('value')
+    )['rating'] or 0
+    current_value = QuestionLike.objects.filter(
         question=question_objects,
         user=request.user,
-    ).values_list('is_like', flat=True).first()
+    ).values_list('value', flat=True).first()
+    current_like = True if current_value == 1 else False if current_value == -1 else None
     return JsonResponse({'rating': rating, 'is_like': current_like})
 
 
@@ -174,20 +171,18 @@ def answer_like(request, answer_id):
     answer_like, created = answer.answerlike_set.get_or_create(
         answer=answer,
         user=request.user,
-        defaults={'is_like': is_like},
+        defaults={'value': 1 if is_like else -1},
     )
     if not created:
-        if answer_like.is_like == is_like:
-            answer_like.delete()
-        else:
-            answer_like.is_like = is_like
-            answer_like.save()
+        desired_value = 1 if is_like else -1
+        answer_like.value = 0 if answer_like.value == desired_value else desired_value
+        answer_like.save(update_fields=['value'])
 
-    rating = answer.answerlike_set.filter(is_like=True).count()
-    rating -= answer.answerlike_set.filter(is_like=False).count()
-    current_like = answer.answerlike_set.filter(
+    rating = answer.answerlike_set.aggregate(rating=Sum('value'))['rating'] or 0
+    current_value = answer.answerlike_set.filter(
         user=request.user,
-    ).values_list('is_like', flat=True).first()
+    ).values_list('value', flat=True).first()
+    current_like = True if current_value == 1 else False if current_value == -1 else None
     return JsonResponse({'rating': rating, 'is_like': current_like})
 
 
@@ -204,23 +199,20 @@ def answer_dislike(request, answer_id):
     if like_type not in ['like', 'dislike']:
         return JsonResponse({'error': 'Invalid like type.'}, status=400)
 
-    answer_like, created = answer.answerlike_set.get_or_create(
+    answer_like, created = AnswerLike.objects.get_or_create(
         answer=answer,
         user=request.user,
-        defaults={'is_like': False},
+        defaults={'value': -1},
     )
     if not created:
-        if answer_like.is_like:
-            answer_like.is_like = False
-            answer_like.save()
-        else:
-            answer_like.delete()
+        answer_like.value = 0 if answer_like.value == -1 else -1
+        answer_like.save(update_fields=['value'])
 
-    rating = answer.answerlike_set.filter(is_like=True).count()
-    rating -= answer.answerlike_set.filter(is_like=False).count()
-    current_like = answer.answerlike_set.filter(
+    rating = answer.answerlike_set.aggregate(rating=Sum('value'))['rating'] or 0
+    current_value = answer.answerlike_set.filter(
         user=request.user,
-    ).values_list('is_like', flat=True).first()
+    ).values_list('value', flat=True).first()
+    current_like = True if current_value == 1 else False if current_value == -1 else None
     return JsonResponse({'rating': rating, 'is_like': current_like})
 
 
@@ -264,15 +256,12 @@ def ask(request):
         form = QuestionForm()
     return render(request, 'questions/ask.html', {
         'form': form,
-        'logined': request.user.is_authenticated,
     })
 
 def build_prefix_query(raw_query):
-    # Оставляем только буквы, цифры и пробелы, чтобы не сломать raw-синтаксис PostgreSQL
     words = re.findall(r'\w+', raw_query)
     if not words:
         return None
-    # Превращаем "python djan" в "python:* & djan:*"
     prefix_str = ' & '.join(f'{word}:*' for word in words)
     return SearchQuery(prefix_str, config='russian', search_type='raw')
 
@@ -314,7 +303,6 @@ def search_suggestions(request):
         {
             'id': q.id,
             'title': q.title,
-            # Если маршрут вопроса называется иначе, замените 'question' на ваше имя из urls.py
             'url': reverse('question', args=[q.id]),
         }
         for q in questions

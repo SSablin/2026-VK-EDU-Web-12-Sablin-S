@@ -1,5 +1,6 @@
 from django.db import models
-from django.db.models import Count, F, Q
+from django.db.models import Count, Sum, Value
+from django.db.models.functions import Coalesce
 
 
 class QuestionQuerySet(models.QuerySet):
@@ -8,9 +9,8 @@ class QuestionQuerySet(models.QuerySet):
 
     def with_rating(self):
         return self.annotate(
-            likes=Count("questionlike", filter=Q(questionlike__is_like=True)),
-            dislikes=Count("questionlike", filter=Q(questionlike__is_like=False)),
-        ).annotate(rating=F("likes") - F("dislikes"))
+            rating=Coalesce(Sum("questionlike__value"), Value(0))
+        )
 
 
 class QuestionManager(models.Manager.from_queryset(QuestionQuerySet)):

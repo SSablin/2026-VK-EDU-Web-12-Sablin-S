@@ -129,7 +129,7 @@ class Command(BaseCommand):
             question_likes_to_create.append(QuestionLike(
                 user_id=user_idx + 1,
                 question_id=question_idx + 1,
-                is_like=(i % 2 == 0),
+                value=1 if i % 2 == 0 else -1,
             ))
             if i != 0 and i % batch_size == 0:
                 QuestionLike.objects.bulk_create(question_likes_to_create, batch_size=1_000)
@@ -145,7 +145,7 @@ class Command(BaseCommand):
             answer_likes_to_create.append(AnswerLike(
                 user_id=user_idx + 1,
                 answer_id=answer_idx + 1,
-                is_like=(i % 2 == 0),
+                value=1 if i % 2 == 0 else -1,
             ))
             if i != 0 and i % batch_size == 0:
                 AnswerLike.objects.bulk_create(answer_likes_to_create, batch_size=1_000)

@@ -2,7 +2,8 @@ from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.core.paginator import Paginator, PageNotAnInteger, EmptyPage
-from django.db.models import Count, F, Q
+from django.db.models import Count, Q, Sum, Value
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from questions.models import Answer, Question, Tag
@@ -54,11 +55,7 @@ def calculate_best_members(limit=10):
     question_rows = (
         Question.objects
         .filter(created_at__gte=since, user_id__isnull=False)
-        .annotate(
-            likes=Count('questionlike', filter=Q(questionlike__is_like=True)),
-            dislikes=Count('questionlike', filter=Q(questionlike__is_like=False)),
-        )
-        .annotate(rating=F('likes') - F('dislikes'))
+        .annotate(rating=Coalesce(Sum('questionlike__value'), Value(0)))
         .values('user_id', 'rating')
     )
     for row in question_rows:
@@ -67,11 +64,7 @@ def calculate_best_members(limit=10):
     answer_rows = (
         Answer.objects
         .filter(created_at__gte=since, user_id__isnull=False)
-        .annotate(
-            likes=Count('answerlike', filter=Q(answerlike__is_like=True)),
-            dislikes=Count('answerlike', filter=Q(answerlike__is_like=False)),
-        )
-        .annotate(rating=F('likes') - F('dislikes'))
+        .annotate(rating=Coalesce(Sum('answerlike__value'), Value(0)))
         .values('user_id', 'rating')
     )
     for row in answer_rows:
@@ -94,11 +87,7 @@ def calculate_best_members(limit=10):
         best_question = (
             Question.objects
             .filter(user_id=user_id)
-            .annotate(
-                likes=Count('questionlike', filter=Q(questionlike__is_like=True)),
-                dislikes=Count('questionlike', filter=Q(questionlike__is_like=False)),
-            )
-            .annotate(rating=F('likes') - F('dislikes'))
+            .annotate(rating=Coalesce(Sum('questionlike__value'), Value(0)))
             .order_by('-rating', '-created_at', '-id')
             .first()
         )

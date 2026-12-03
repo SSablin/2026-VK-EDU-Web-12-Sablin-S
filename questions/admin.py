@@ -67,8 +67,8 @@ class QuestionTagAdmin(admin.ModelAdmin):
 
 @admin.register(QuestionLike)
 class QuestionLikeAdmin(admin.ModelAdmin):
-    list_display = ("id", "question", "user", "is_like", "created_at")
-    list_filter = ("is_like", "created_at")
+    list_display = ("id", "question", "user", "value", "created_at")
+    list_filter = ("value", "created_at")
     search_fields = ("question__title", "user__username")
 
     def get_queryset(self, request):
@@ -77,8 +77,8 @@ class QuestionLikeAdmin(admin.ModelAdmin):
 
 @admin.register(AnswerLike)
 class AnswerLikeAdmin(admin.ModelAdmin):
-    list_display = ("id", "answer", "user", "is_like", "created_at")
-    list_filter = ("is_like", "created_at")
+    list_display = ("id", "answer", "user", "value", "created_at")
+    list_filter = ("value", "created_at")
     search_fields = ("answer__text", "user__username")
 
     def get_queryset(self, request):

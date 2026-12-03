@@ -1,6 +1,7 @@
 from django.db import models
 from django.contrib.auth import get_user_model
-from django.db.models import Count, F, Q
+from django.db.models import Count, Sum, Value
+from django.db.models.functions import Coalesce
 from django.contrib.postgres.indexes import GinIndex
 from django.contrib.postgres.search import SearchVectorField
 
@@ -42,11 +43,7 @@ class AnswerManager(models.Manager):
             self.get_queryset()
             .filter(question=question)
             .select_related("user")
-            .annotate(
-                likes=Count("answerlike", filter=Q(answerlike__is_like=True)),
-                dislikes=Count("answerlike", filter=Q(answerlike__is_like=False)),
-            )
-            .annotate(rating=F("likes") - F("dislikes"))
+            .annotate(rating=Coalesce(Sum("answerlike__value"), Value(0)))
             .order_by("-created_at")
         )
 
@@ -111,14 +108,22 @@ class QuestionTag(models.Model):
 class QuestionLike(DefaultModel):
     question = models.ForeignKey(Question, verbose_name="Вопрос", on_delete=models.CASCADE)
     user = models.ForeignKey(User, verbose_name="Пользователь", on_delete=models.CASCADE)
-    is_like = models.BooleanField(verbose_name="Лайк/дизлайк")
+    value = models.SmallIntegerField(
+        choices=[(-1, "Дизлайк"), (0, "Отменено"), (1, "Лайк")],
+        default=0,
+        verbose_name="Значение голоса",
+    )
 
     class Meta:
         constraints = [
             models.UniqueConstraint(
                 fields=["question", "user"],
                 name="unique_question_like"
-            )
+            ),
+            models.CheckConstraint(
+                condition=models.Q(value__in=[-1, 0, 1]),
+                name="question_like_value_valid",
+            ),
         ]
         verbose_name = "Лайк вопроса"
         verbose_name_plural = "Лайки вопросов"
@@ -127,15 +132,22 @@ class QuestionLike(DefaultModel):
 class AnswerLike(DefaultModel):
     answer = models.ForeignKey(Answer, verbose_name="Ответ", on_delete=models.CASCADE)
     user = models.ForeignKey(User, verbose_name="Пользователь", on_delete=models.CASCADE)
-    is_like = models.BooleanField(verbose_name="Лайк/дизлайк")
+    value = models.SmallIntegerField(
+        choices=[(-1, "Дизлайк"), (0, "Отменено"), (1, "Лайк")],
+        default=0,
+        verbose_name="Значение голоса",
+    )
 
     class Meta:
         constraints = [
             models.UniqueConstraint(
                 fields=["answer", "user"],
                 name="unique_answer_like"
-            )
+            ),
+            models.CheckConstraint(
+                condition=models.Q(value__in=[-1, 0, 1]),
+                name="answer_like_value_valid",
+            ),
         ]
         verbose_name = "Лайк ответа"
         verbose_name_plural = "Лайки ответов"
-
